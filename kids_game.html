@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Kids Animal Quiz</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<style>
+  :root {
+    --bg: #f5fbff;
+    --card: #ffffff;
+    --accent: #ff9f1c;
+    --accent-dark: #ff7a00;
+    --text: #123047;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Comic Sans MS", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 1rem;
+  }
+  .screen {
+    display: none;
+    max-width: 520px;
+    width: 100%;
+    background: var(--card);
+    padding: 2rem;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    animation: fadeIn 0.6s ease;
+  }
+  .active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .title {
+    font-size: 2rem;
+    font-weight: 700;
+    text-align: center;
+    animation: bounce 2s infinite;
+  }
+
+  .character {
+    width: 140px;
+    display: block;
+    margin: 0 auto 1rem;
+    animation: bounce 2s infinite;
+  }
+
+  .btn {
+    width: 100%;
+    padding: 0.9rem;
+    border-radius: 999px;
+    border: none;
+    cursor: pointer;
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin-top: 0.7rem;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover {
+    background: var(--accent-dark);
+  }
+
+  .progress-container {
+    width: 100%;
+    height: 12px;
+    background: #e3edf7;
+    border-radius: 999px;
+    margin-bottom: 1rem;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.4s ease;
+  }
+
+  .question { font-size: 1.2rem; font-weight: 600; margin-bottom: 1rem; }
+  .options { list-style: none; padding: 0; margin: 0 0 1rem; }
+  .option button {
+    width: 100%;
+    padding: 0.7rem;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background: #f0f6ff;
+    margin-bottom: 0.5rem;
+    cursor: pointer;
+    font-size: 1rem;
+  }
+  .option button:hover { border-color: var(--accent); }
+
+  .stars {
+    font-size: 3rem;
+    text-align: center;
+    animation: bounce 1.5s infinite;
+  }
+  .result-text {
+    text-align: center;
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-top: 1rem;
+  }
+  #history {
+    font-size: 0.9rem;
+    margin-top: 1rem;
+    max-height: 150px;
+    overflow-y: auto;
+  }
+
+  .topics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+  .topic-btn {
+    border: none;
+    background: #f0f6ff;
+    border-radius: 16px;
+    padding: 0.7rem 0.3rem;
+    cursor: pointer;
+    text-align: center;
+    font-size: 0.9rem;
+  }
+  .topic-emoji {
+    font-size: 2.2rem;
+    display: block;
+    margin-bottom: 0.2rem;
+  }
+</style>
+</head>
+
+<body>
+
+<!-- AUDIO -->
+<audio id="correct-sound">
+  <source src="https://assets.mixkit.co/sfx/preview/mixkit-correct-answer-tone-2870.mp3" type="audio/mpeg">
+</audio>
+
+<audio id="wrong-sound">
+  <source src="https://assets.mixkit.co/sfx/preview/mixkit-wrong-answer-buzz-950.mp3" type="audio/mpeg">
+</audio>
+
+<audio id="bg-music" loop>
+  <source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_7c1e3e02d2.mp3?filename=happy-kids-110997.mp3" type="audio/mpeg">
+</audio>
+
+<!-- LANDING -->
+<div id="landing" class="screen active">
+  <img class="character" src="https://i.imgur.com/2DhFZ4l.png" alt="Cartoon Animal" />
+  <h1 class="title">🐾 Welcome to the Animal Quiz!</h1>
+  <p style="text-align:center; font-size:1.05rem;">
+    Learn fun and silly animal facts while you play!
+  </p>
+
+  <button class="btn btn-primary" onclick="toggleMusic()">🎵 Music On/Off</button>
+  <button class="btn btn-primary" onclick="goToTopics()">▶️ Choose Topic</button>
+</div>
+
+<!-- TOPIC SELECTION -->
+<div id="topics" class="screen">
+  <h2 style="text-align:center;">Choose a Topic</h2>
+  <p style="text-align:center; font-size:0.95rem;">
+    Tap an animal to start a quiz about it!
+  </p>
+  <div class="topics-grid" id="topics-grid"></div>
+  <button class="btn btn-primary" onclick="goToLanding()">⬅️ Back</button>
+</div>
+
+<!-- QUIZ -->
+<div id="quiz" class="screen">
+  <div class="progress-container">
+    <div id="progress-bar" class="progress-bar"></div>
+  </div>
+
+  <h2 id="progress"></h2>
+  <p id="question-text" class="question"></p>
+  <ul id="options-list" class="options"></ul>
+
+  <button class="btn btn-primary" onclick="readCurrentQuestion()">🔊 Read Question & Options</button>
+</div>
+
+<!-- RESULTS -->
+<div id="results" class="screen">
+  <div class="stars">⭐ ⭐ ⭐</div>
+  <p id="final-score" class="result-text"></p>
+  <p style="text-align:center; font-size:1.05rem;">
+    You're amazing! Want to play again?
+  </p>
+  <p id="history"></p>
+  <button class="btn btn-primary" onclick="goToTopics()">🔁 Choose Another Topic</button>
+</div>
+
+<script>
+  /* CONFETTI */
+  function launchConfetti() {
+    for (let i = 0; i < 80; i++) {
+      const conf = document.createElement("div");
+      conf.style.position = "fixed";
+      conf.style.width = "10px";
+      conf.style.height = "10px";
+      conf.style.background = `hsl(${Math.random()*360}, 90%, 60%)`;
+      conf.style.top = "-20px";
+      conf.style.left = Math.random() * window.innerWidth + "px";
+      conf.style.opacity = 0.9;
+      conf.style.borderRadius = "50%";
+      conf.style.animation = `fall ${1 + Math.random()*2}s linear forwards`;
+      document.body.appendChild(conf);
+      setTimeout(() => conf.remove(), 3000);
+    }
+  }
+
+  const style = document.createElement("style");
+  style.innerHTML = `
+    @keyframes fall {
+      to { transform: translateY(120vh) rotate(720deg); opacity: 0; }
+    }
+  `;
+  document.head.appendChild(style);
+
+  /* QUESTIONS (70+ from CSV) */
+  const questions = [
+    { text: "How many hearts does an octopus possess?", options: ["Three", "One", "Two", "Four"], correctIndex: 0 },
+    { text: "How many brains does an octopus have?", options: ["Nine", "One", "Three", "Five"], correctIndex: 0 },
+    { text: "What color is the blood of an octopus?", options: ["Blue", "Red", "Green", "Purple"], correctIndex: 0 },
+    { text: "Which continent is the only one in the world where bees are not found?", options: ["Antarctica", "Asia", "Europe", "Africa"], correctIndex: 0 },
+    { text: "How many eyes does a caterpillar have?", options: ["12", "2", "6", "8"], correctIndex: 0 },
+    { text: "Which two common farm animals are known to sleep while standing up?", options: ["Horses and cows", "Sheep and goats", "Pigs and cows", "Horses and pigs"], correctIndex: 0 },
+    { text: "There are more than 1,000 different kinds of _____ in the world.", options: ["Bats", "Frogs", "Snakes", "Lizards"], correctIndex: 0 },
+    { text: "A hippopotamus is capable of running faster than a _____.", options: ["Man", "Dog", "Horse", "Lion"], correctIndex: 0 },
+    { text: "What physical action is a crocodile unable to perform with its tongue?", options: ["Stick it out", "Move it sideways", "Roll it", "Bite with it"], correctIndex: 0 },
+    { text: "Why is it physically impossible for a pig to look up into the sky?", options: ["Their anatomy makes it physically impossible", "They are too heavy", "Their neck is too short", "They don't want to"], correctIndex: 0 },
+    { text: "What is the only type of fish that can blink with both eyes?", options: ["The shark", "Tuna", "Salmon", "Clownfish"], correctIndex: 0 },
+    { text: "An ostrich's _____ is actually larger than its whole brain.", options: ["Eye", "Beak", "Foot", "Feather"], correctIndex: 0 },
+    { text: "Which direction are kangaroos unable to walk?", options: ["Backward", "Left", "Right", "Forward"], correctIndex: 0 },
+    { text: "A dog's nose is a unique identifier similar to a human _____.", options: ["Fingerprint", "Eye", "Ear", "Voice"], correctIndex: 0 },
+    { text: "How many times better is a dog's hearing compared to a human's?", options: ["10 times", "2 times", "5 times", "20 times"], correctIndex: 0 },
+    { text: "A dog's sense of smell is _____ times better than a human's.", options: ["100,000", "1,000", "10,000", "500"], correctIndex: 0 },
+    { text: "What is a group of frogs called?", options: ["An army", "A pack", "A school", "A pod"], correctIndex: 0 },
+    { text: "How many miles can a pet hamster run on a wheel in a single night?", options: ["Up to 8 miles", "1 mile", "3 miles", "12 miles"], correctIndex: 0 },
+    { text: "Just like humans, what happens to some monkeys as they reach old age?", options: ["They can go bald", "They shrink", "They turn grey", "They grow taller"], correctIndex: 0 },
+    { text: "Frogs do not drink water through their mouths; instead, they absorb it through their _____.", options: ["Skin", "Feet", "Eyes", "Nose"], correctIndex: 0 },
+    { text: "Which gender of toads is responsible for croaking?", options: ["Male", "Female", "Both", "Neither"], correctIndex: 0 },
+    { text: "Owls are unable to move which part of their face?", options: ["Their eyeballs", "Their beak", "Their ears", "Their tongue"], correctIndex: 0 },
+    { text: "How long can an Emperor penguin remain underwater?", options: ["27 minutes", "5 minutes", "10 minutes", "40 minutes"], correctIndex: 0 },
+    { text: "Emperor penguins can dive as deep as _____ meters.", options: ["500", "100", "200", "50"], correctIndex: 0 },
+    { text: "In which part of their body is a prawn or shrimp's heart located?", options: ["Their head", "Their tail", "Their chest", "Their legs"], correctIndex: 0 },
+    { text: "Which unique flying ability do hummingbirds possess?", options: ["They can fly backwards", "They can fly sideways", "They can hover forever", "They can fly upside down"], correctIndex: 0 },
+    { text: "A tiger's _____ is striped, mirroring the pattern of its fur.", options: ["Skin", "Nose", "Tail", "Tongue"], correctIndex: 0 },
+    { text: "What facial feature do most fish lack?", options: ["Eyelids", "Nostrils", "Teeth", "Tongues"], correctIndex: 0 },
+    { text: "What sound do gorillas make to indicate they are happy?", options: ["They burp", "They whistle", "They squeak", "They roar"], correctIndex: 0 },
+    { text: "What color milk does a hippopotamus produce?", options: ["Pink", "White", "Yellow", "Blue"], correctIndex: 0 },
+    { text: "How many noses does a slug have?", options: ["Four", "Two", "One", "Six"], correctIndex: 0 },
+    { text: "Which basic taste sensation are cats believed to be unable to detect?", options: ["Sweetness", "Saltiness", "Sourness", "Bitterness"], correctIndex: 0 },
+    { text: "A cat can jump up to _____ times its own body length.", options: ["Six", "Two", "Three", "Ten"], correctIndex: 0 },
+    { text: "How many bones do cats have compared to the 206 found in humans?", options: ["230", "206", "150", "300"], correctIndex: 0 },
+    { text: "What is the primary function of a cat's long tail?", options: ["To help them balance while jumping or walking on narrow ledges", "To dig", "To swim", "To keep warm"], correctIndex: 0 },
+    { text: "Despite the common myth, many cats actually suffer from _____ intolerance.", options: ["Lactose", "Salt", "Meat", "Water"], correctIndex: 0 },
+    { text: "If a cat forms a question-mark shape with its tail, what is it asking?", options: ["Want to play?", "I'm hungry", "I'm scared", "Go away"], correctIndex: 0 },
+    { text: "How do cats mark humans as their territory?", options: ["By rubbing their faces and bodies against them", "By licking them", "By scratching them", "By meowing at them"], correctIndex: 0 },
+    { text: "What is the term for a social group of lions?", options: ["A pride", "A pack", "A herd", "A troop"], correctIndex: 0 },
+    { text: "What are two functions of a male lion's mane?", options: ["Protecting the neck during fights and signaling strength to others", "Keeping warm and helping swim", "Storing food and hiding", "Helping them climb trees"], correctIndex: 0 },
+    { text: "Lions can run up to _____ miles per hour in short bursts while chasing prey.", options: ["50", "20", "30", "60"], correctIndex: 0 },
+    { text: "Which members of a lion pride do the majority of the hunting?", options: ["The lionesses (females)", "The male lions", "The cubs", "All of them equally"], correctIndex: 0 },
+    { text: "Lions have sharp claws that can be extended for hunting or pulled back for walking, a feature known as _____ claws.", options: ["Retractable", "Sticky", "Soft", "Hidden"], correctIndex: 0 },
+    { text: "A male lion can weigh as much as _____ pounds.", options: ["550", "200", "300", "700"], correctIndex: 0 },
+    { text: "A lion's roar can be heard from as far as _____ miles away.", options: ["Five", "One", "Ten", "Two"], correctIndex: 0 },
+    { text: "At what age do lion cubs typically stay with their pride until?", options: ["Two or three years old", "One year old", "Five years old", "Six months old"], correctIndex: 0 },
+    { text: "Outside of Africa, a small population of lions exists in the Gir Forest of which country?", options: ["India", "China", "Brazil", "Australia"], correctIndex: 0 },
+    { text: "What is the largest species of shark in the world?", options: ["The whale shark", "The great white shark", "The tiger shark", "The hammerhead shark"], correctIndex: 0 },
+    { text: "A single shark may produce over _____ teeth throughout its lifetime.", options: ["20,000", "1,000", "5,000", "50,000"], correctIndex: 0 },
+    { text: "A Great White shark can detect a single drop of blood in _____ gallons of water.", options: ["25", "5", "100", "500"], correctIndex: 0 },
+    { text: "What unusual behavior do shark embryos exhibit in the womb?", options: ["They eat their littermates", "They glow", "They sleep all the time", "They whistle"], correctIndex: 0 },
+    { text: "Which shark species can live up to 100 years?", options: ["The spiny dogfish shark", "The tiger shark", "The hammerhead shark", "The mako shark"], correctIndex: 0 },
+    { text: "Which shark flattens itself against the ocean floor to ambush prey?", options: ["The angelshark", "The whale shark", "The mako shark", "The nurse shark"], correctIndex: 0 },
+    { text: "Tiger sharks have jaws strong enough to crunch through the shells of which animal?", options: ["Sea turtles", "Crabs", "Lobsters", "Clams"], correctIndex: 0 },
+    { text: "How do Hammerhead sharks use their unique head shape during hunting?", options: ["To pin down ray and stingray prey", "To swim faster", "To scare predators", "To dig in the sand"], correctIndex: 0 },
+    { text: "Great white sharks can raise their _____ to increase their speed and strength.", options: ["Body temperature", "Fins", "Tail", "Blood pressure"], correctIndex: 0 },
+    { text: "The _____ shark is named for the perfectly round chunks of flesh it bites from its victims.", options: ["Cookie cutter", "Mako", "Nurse", "Tiger"], correctIndex: 0 },
+    { text: "What is the maximum lifespan of a Greenland shark?", options: ["400 years", "100 years", "50 years", "200 years"], correctIndex: 0 },
+    { text: "Which shark species can survive in freshwater and has been found 4,000 miles up the Amazon?", options: ["The bull shark", "The hammerhead shark", "The tiger shark", "The whale shark"], correctIndex: 0 },
+    { text: "The extinct Megalodon shark could grow up to _____ feet long.", options: ["60", "30", "80", "100"], correctIndex: 0 },
+    { text: "Sharks detect prey by sensing the _____ signals emitted by their prey's muscles.", options: ["Electrical", "Light", "Sound", "Heat"], correctIndex: 0 },
+    { text: "What is the scientific term for the preference animals like cats and dogs have for using their left paw?", options: ["Lateralisation", "Dominance", "Pawing", "Orientation"], correctIndex: 0 }
+  ];
+
+  /* TOPICS */
+  const topics = [
+    { id: "octopus", label: "Octopus", emoji: "🐙" },
+    { id: "cats", label: "Cats", emoji: "🐱" },
+    { id: "dogs", label: "Dogs", emoji: "🐶" },
+    { id: "lions", label: "Lions", emoji: "🦁" },
+    { id: "sharks", label: "Sharks", emoji: "🦈" },
+    { id: "frogs", label: "Frogs & Toads", emoji: "🐸" },
+    { id: "penguins", label: "Penguins", emoji: "🐧" },
+    { id: "monkeys", label: "Monkeys & Gorillas", emoji: "🐒" },
+    { id: "insects", label: "Insects & Slugs", emoji: "🐌" },
+    { id: "birds", label: "Birds", emoji: "🐦" },
+    { id: "reptiles", label: "Reptiles & Others", emoji: "🐊" },
+    { id: "mixed", label: "All Animals", emoji: "🐾" }
+  ];
+
+  function getTopicForQuestion(qText) {
+    const t = qText.toLowerCase();
+    if (t.includes("octopus")) return "octopus";
+    if (t.includes("cat")) return "cats";
+    if (t.includes("dog")) return "dogs";
+    if (t.includes("lion")) return "lions";
+    if (t.includes("shark") || t.includes("megalodon")) return "sharks";
+    if (t.includes("frog") || t.includes("toad")) return "frogs";
+    if (t.includes("penguin")) return "penguins";
+    if (t.includes("monkey") || t.includes("gorilla")) return "monkeys";
+    if (t.includes("slug") || t.includes("caterpillar") || t.includes("bee")) return "insects";
+    if (t.includes("ostrich") || t.includes("hummingbird") || t.includes("owl") || t.includes("bird")) return "birds";
+    if (t.includes("crocodile") || t.includes("kangaroo") || t.includes("hippopotamus") || t.includes("hippo") || t.includes("prawn") || t.includes("shrimp")) return "reptiles";
+    return "mixed";
+  }
+
+  /* GAME STATE */
+  let gameQuestions = [];
+  let index = 0;
+  let score = 0;
+  const QUESTIONS_PER_GAME = 10;
+  let currentShuffledOptions = [];
+  let currentTopicId = "mixed";
+
+  function shuffleArray(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+  }
+
+  function show(screen) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    document.getElementById(screen).classList.add("active");
+  }
+
+  function goToTopics() {
+    buildTopicsGrid();
+    show("topics");
+  }
+
+  function goToLanding() {
+    show("landing");
+  }
+
+  function buildTopicsGrid() {
+    const grid = document.getElementById("topics-grid");
+    grid.innerHTML = "";
+    topics.forEach(topic => {
+      const btn = document.createElement("button");
+      btn.className = "topic-btn";
+      btn.onclick = () => startQuiz(topic.id);
+
+      const spanEmoji = document.createElement("span");
+      spanEmoji.className = "topic-emoji";
+      spanEmoji.textContent = topic.emoji;
+
+      const spanLabel = document.createElement("span");
+      spanLabel.textContent = topic.label;
+
+      btn.appendChild(spanEmoji);
+      btn.appendChild(spanLabel);
+      grid.appendChild(btn);
+    });
+  }
+
+  function startQuiz(topicId) {
+    currentTopicId = topicId || "mixed";
+    score = 0;
+    index = 0;
+
+    let pool;
+    if (currentTopicId === "mixed") {
+      pool = [...questions];
+    } else {
+      pool = questions.filter(q => getTopicForQuestion(q.text) === currentTopicId);
+      if (pool.length < QUESTIONS_PER_GAME) {
+        pool = [...questions];
+      }
+    }
+
+    shuffleArray(pool);
+    gameQuestions = pool.slice(0, QUESTIONS_PER_GAME);
+
+    renderQuestion();
+    show("quiz");
+  }
+
+  function renderQuestion() {
+    const q = gameQuestions[index];
+    document.getElementById("progress").textContent =
+      `Question ${index + 1} of ${gameQuestions.length}`;
+    document.getElementById("question-text").textContent = q.text;
+
+    const progressPercent = (index / gameQuestions.length) * 100;
+    document.getElementById("progress-bar").style.width = progressPercent + "%";
+
+    const list = document.getElementById("options-list");
+    list.innerHTML = "";
+
+    const optionIndices = q.options.map((_, i) => i);
+    shuffleArray(optionIndices);
+    currentShuffledOptions = optionIndices;
+
+    optionIndices.forEach((optIndex) => {
+      const li = document.createElement("li");
+      li.className = "option";
+
+      const btn = document.createElement("button");
+      btn.textContent = q.options[optIndex];
+
+      btn.onclick = () => {
+        const isCorrect = optIndex === q.correctIndex;
+        if (isCorrect) {
+          document.getElementById("correct-sound").play();
+          score++;
+        } else {
+          document.getElementById("wrong-sound").play();
+        }
+
+        const correctText = q.options[q.correctIndex];
+        speak(`The correct answer is: ${correctText}.`);
+        setTimeout(nextQuestion, 2800);
+      };
+
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+
+    readCurrentQuestion();
+  }
+
+  function nextQuestion() {
+    index++;
+    if (index < gameQuestions.length) {
+      renderQuestion();
+    } else {
+      showResults();
+    }
+  }
+
+  function showResults() {
+    document.getElementById("final-score").textContent =
+      `You scored ${score} out of ${gameQuestions.length}!`;
+    document.getElementById("progress-bar").style.width = "100%";
+
+    saveScore(score, gameQuestions.length, currentTopicId);
+    showScoreHistory();
+    launchConfetti();
+    speak(`Great job! You scored ${score} out of ${gameQuestions.length}.`);
+    show("results");
+  }
+
+  /* SCORE HISTORY */
+  function saveScore(score, total, topicId) {
+    const history = JSON.parse(localStorage.getItem("scoreHistory") || "[]");
+    history.push({ score, total, topicId, date: new Date().toLocaleString() });
+    localStorage.setItem("scoreHistory", JSON.stringify(history));
+  }
+
+  function showScoreHistory() {
+    const history = JSON.parse(localStorage.getItem("scoreHistory") || "[]");
+    if (!history.length) {
+      document.getElementById("history").innerHTML = "No previous scores yet. Play to see your history!";
+      return;
+    }
+    const historyText = history
+      .slice(-10)
+      .reverse()
+      .map(h => {
+        const topic = topics.find(t => t.id === h.topicId) || { label: "All Animals" };
+        return `Score: ${h.score}/${h.total} — Topic: ${topic.label} — ${h.date}`;
+      })
+      .join("<br>");
+    document.getElementById("history").innerHTML = "<strong>Last scores:</strong><br>" + historyText;
+  }
+
+  /* MUSIC TOGGLE */
+  function toggleMusic() {
+    const music = document.getElementById("bg-music");
+    if (music.paused) {
+      music.volume = 0.35;
+      music.play();
+    } else {
+      music.pause();
+    }
+  }
+
+  /* AUDIO UNLOCK */
+  function unlockAudio() {
+    const music = document.getElementById("bg-music");
+    const correct = document.getElementById("correct-sound");
+    const wrong = document.getElementById("wrong-sound");
+
+    music.volume = 0.001;
+    music.play().then(() => {
+      music.pause();
+      music.currentTime = 0;
+    }).catch(() => {});
+
+    correct.play().then(() => correct.pause()).catch(() => {});
+    wrong.play().then(() => wrong.pause()).catch(() => {});
+
+    document.removeEventListener("click", unlockAudio);
+    document.removeEventListener("touchstart", unlockAudio);
+  }
+
+  document.addEventListener("click", unlockAudio);
+  document.addEventListener("touchstart", unlockAudio);
+
+let selectedVoice = null;
+
+function loadVoices() {
+  const voices = speechSynthesis.getVoices();
+
+  // Try to find a young UK female voice
+  const preferred = voices.find(v =>
+    v.name.toLowerCase().includes("child") ||
+    v.name.toLowerCase().includes("girl") ||
+    (v.lang === "en-GB" && v.name.toLowerCase().includes("female")) ||
+    (v.lang === "en-GB" && v.name.toLowerCase().includes("natural"))
+  );
+
+  // Fallback: any UK English voice
+  const fallback = voices.find(v => v.lang === "en-GB");
+
+  selectedVoice = preferred || fallback || voices[0];
+}
+
+// Some browsers load voices asynchronously
+speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+  /* VOICE-OVER */
+  function speak(text) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const msg = new SpeechSynthesisUtterance(text);
+    // Use the selected UK girl voice
+  if (selectedVoice) {
+    msg.voice = selectedVoice;
+  }
+
+  // Kid-friendly tuning
+  msg.pitch = 1.3;   // gentle, young voice
+  msg.rate = 0.9;    // slower for kids
+  msg.volume = 1;
+    window.speechSynthesis.speak(msg);
+  }
+
+  function readCurrentQuestion() {
+    const q = gameQuestions[index];
+    if (!q) return;
+    const optionsText = currentShuffledOptions
+      .map((optIndex, i) => `Option ${i + 1}: ${q.options[optIndex]}.`)
+      .join(" ");
+    const fullText = `${q.text}. ${optionsText}`;
+    speak(fullText);
+  }
+</script>
+
+</body>
+</html>
